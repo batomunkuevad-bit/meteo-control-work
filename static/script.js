@@ -135,12 +135,29 @@ document.getElementById('targets-form').addEventListener('submit', async (e) => 
 });
 
 // ===== ЧАСТЬ СТУДЕНТА: НАЧАЛО =====
+// ===== ЧАСТЬ СТУДЕНТА: НАЧАЛО =====
+
+const STATE_LABELS = {
+    idle: 'Простой',
+    training: 'Обучается...',
+    done: 'Дообучился',
+    error: 'Ошибка обучения'
+};
+
 async function loadTrainingLogs() {
     try {
-        const logs = await fetchJSON('/api/training-logs');
+        const data = await fetchJSON('/api/training-logs');
+        const stateEl = document.getElementById('train-status');
+        if (stateEl) {
+            stateEl.textContent = STATE_LABELS[data.state] || data.state;
+            stateEl.style.color =
+                data.state === 'error' ? 'crimson' :
+                data.state === 'done' ? 'green' : 'inherit';
+        }
+
         const tbody = document.getElementById('logs-body');
         tbody.innerHTML = '';
-        logs.forEach(l => {
+        (data.logs || []).forEach(l => {
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td>${l.timestamp ?? ''}</td>
@@ -158,11 +175,11 @@ async function loadTrainingLogs() {
 
 document.getElementById('train-btn').addEventListener('click', async () => {
     const statusEl = document.getElementById('train-status');
-    statusEl.textContent = 'Обучение...';
+    statusEl.textContent = 'Обучается...';
     statusEl.style.color = 'inherit';
     try {
         const d = await fetchJSON('/api/train', { method: 'POST' });
-        statusEl.textContent = `Успешно. Версия ${d.version}, inertia ${Number(d.inertia).toFixed(2)}`;
+        statusEl.textContent = `Дообучился. Версия ${d.version}, inertia ${Number(d.inertia).toFixed(2)}`;
         statusEl.style.color = 'green';
     } catch (err) {
         statusEl.textContent = 'Ошибка: ' + err.message;
@@ -172,6 +189,9 @@ document.getElementById('train-btn').addEventListener('click', async () => {
 });
 
 loadTrainingLogs();
+setInterval(loadTrainingLogs, 2000);
+
+// ===== ЧАСТЬ СТУДЕНТА: КОНЕЦ =====
 // ===== ЧАСТЬ СТУДЕНТА: КОНЕЦ =====
 
 loadClimate();

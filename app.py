@@ -17,6 +17,9 @@ MODEL_PATH = BASE_DIR / "model.pkl"
 app = Flask(__name__)
 app.register_blueprint(climate_bp, url_prefix="/api")
 
+# Состояние обучения: idle | training | done | error
+TRAINING_STATE = "idle"
+
 
 def get_db():
     conn = sqlite3.connect(DB_PATH)
@@ -58,8 +61,10 @@ def index():
 
 @app.route("/api/train", methods=["POST"])
 def api_train():
+    global TRAINING_STATE
+    TRAINING_STATE = "training"
+
     conn = get_db()
-    cur = conn.cursor()
     try:
         # 1. Сгенерировать новые данные и записать в history
         n = random_batch_size()
@@ -94,6 +99,7 @@ def api_train():
 
         # 7. Записать успешный результат в журнал
         write_log(conn, new_version, "success", inertia, silhouette)
+        TRAINING_STATE = "done"
 
         return jsonify({
             "status": "success",
@@ -111,6 +117,7 @@ def api_train():
         except Exception:
             prev_version = 0
         write_log(conn, prev_version + 1, f"error: {e}")
+        TRAINING_STATE = "error"
         return jsonify({"status": "error", "message": str(e)}), 500
     finally:
         conn.close()
@@ -124,7 +131,10 @@ def api_training_logs():
            FROM training_logs ORDER BY id DESC LIMIT 20"""
     ).fetchall()
     conn.close()
-    return jsonify([dict(r) for r in rows])
+    return jsonify({
+        "state": TRAINING_STATE,
+        "logs": [dict(r) for r in rows],
+    })
 
 
 if __name__ == "__main__":
