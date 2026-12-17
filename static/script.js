@@ -135,7 +135,43 @@ document.getElementById('targets-form').addEventListener('submit', async (e) => 
 });
 
 // ===== ЧАСТЬ СТУДЕНТА: НАЧАЛО =====
+async function loadTrainingLogs() {
+    try {
+        const logs = await fetchJSON('/api/training-logs');
+        const tbody = document.getElementById('logs-body');
+        tbody.innerHTML = '';
+        logs.forEach(l => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${l.timestamp ?? ''}</td>
+                <td>${l.model_version ?? ''}</td>
+                <td>${l.status ?? ''}</td>
+                <td>${l.inertia != null ? Number(l.inertia).toFixed(2) : ''}</td>
+                <td>${l.silhouette != null ? Number(l.silhouette).toFixed(3) : ''}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    } catch (e) {
+        console.error(e);
+    }
+}
 
+document.getElementById('train-btn').addEventListener('click', async () => {
+    const statusEl = document.getElementById('train-status');
+    statusEl.textContent = 'Обучение...';
+    statusEl.style.color = 'inherit';
+    try {
+        const d = await fetchJSON('/api/train', { method: 'POST' });
+        statusEl.textContent = `Успешно. Версия ${d.version}, inertia ${Number(d.inertia).toFixed(2)}`;
+        statusEl.style.color = 'green';
+    } catch (err) {
+        statusEl.textContent = 'Ошибка: ' + err.message;
+        statusEl.style.color = 'crimson';
+    }
+    await loadTrainingLogs();
+});
+
+loadTrainingLogs();
 // ===== ЧАСТЬ СТУДЕНТА: КОНЕЦ =====
 
 loadClimate();
